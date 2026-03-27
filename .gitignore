@@ -1,3 +1,6 @@
+# Environment variables
+.env
+
 # Python-generated files
 __pycache__/
 *.py[oc]
@@ -7,4 +10,10 @@ wheels/
 *.egg-info
 
 # Virtual environments
-.venv
+.venv/
+venv/
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
