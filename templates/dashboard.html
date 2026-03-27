@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Mock Interview Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#f7f8fa;--surface:#fff;--border:#e2e6ec;--border2:#c8d0db;
+  --text:#1a2232;--muted:#6b7a90;
+  --accent:#2563eb;--accent-soft:#eff4ff;
+  --green:#16a34a;--green-soft:#f0fdf4;
+  --amber:#d97706;--amber-soft:#fffbeb;
+  --red:#dc2626;--red-soft:#fef2f2;
+  --blue:#2563eb;--blue-soft:#eff4ff;
+  --purple:#7c3aed;--purple-soft:#f5f3ff;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--text)}
+.app{display:grid;grid-template-rows:56px 1fr;height:100vh}
+.body{display:grid;grid-template-columns:200px 1fr;overflow:hidden}
+main{overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+main::-webkit-scrollbar{width:4px}
+main::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+header{display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:8px}
+.logo-icon{width:30px;height:30px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:16px;height:16px;stroke:#fff}
+.logo-name{font-size:14px;font-weight:600}
+.logo-ver{font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:3px}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.agent-badge{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--green);background:var(--green-soft);padding:4px 10px;border-radius:20px;border:1px solid #bbf7d0;transition:.2s}
+.agent-badge.paused{color:var(--red);background:var(--red-soft);border-color:#fecaca}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hdr-clock{font-family:var(--mono);font-size:11px;color:var(--muted)}
+aside{background:var(--surface);border-right:1px solid var(--border);padding:16px 0;display:flex;flex-direction:column}
+.nav-section{padding:0 12px 4px;margin-top:12px;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;background:none;border:none;border-left:2px solid transparent;text-align:left;width:100%;transition:all .12s}
+.nav-item:hover{color:var(--text);background:var(--bg)}
+.nav-item.active{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent)}
+.nav-item svg{width:14px;height:14px;flex-shrink:0}
+.nav-count{margin-left:auto;font-family:var(--mono);font-size:9px;padding:1px 6px;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+.panel{display:none;flex-direction:column;gap:16px}
+.panel.active{display:flex}
+.page-title{font-size:18px;font-weight:600}
+.page-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.stat-val{font-family:var(--mono);font-size:24px;font-weight:600;color:var(--c,var(--accent))}
+.stat-lbl{font-size:11px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.card-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-title{font-size:12px;font-weight:600}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{padding:10px 14px;text-align:left;font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg)}
+.empty{padding:32px;text-align:center;color:var(--muted);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:9px;padding:3px 8px;border-radius:20px;white-space:nowrap;font-weight:500}
+.pill::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.p-pending{background:#f1f5f9;color:#64748b}
+.p-calling{background:var(--blue-soft);color:var(--blue);animation:blink 1.2s infinite}
+.p-confirming{background:var(--amber-soft);color:var(--amber)}
+.p-confirmed{background:var(--green-soft);color:var(--green)}
+.p-declined{background:var(--red-soft);color:var(--red)}
+.p-retrying{background:var(--amber-soft);color:var(--amber)}
+.p-not_lifted{background:#fef2f2;color:#b91c1c}
+.p-assigned{background:var(--green-soft);color:var(--green)}
+.p-reschedule_requested{background:var(--purple-soft);color:var(--purple)}
+.p-call_stopped{background:#f1f5f9;color:#64748b}
+/* ── NEW: callback_pending pill ── */
+.p-callback_pending{background:var(--purple-soft);color:var(--purple);animation:blink 1.8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.5}}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:6px;font-family:var(--sans);font-size:12px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all .1s;white-space:nowrap}
+.btn svg{width:13px;height:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover:not(:disabled){background:#1d4ed8}
+.btn-ghost{background:transparent;color:var(--muted);border-color:var(--border2)}
+.btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--text)}
+.btn-danger-soft{background:transparent;color:var(--red);border-color:#fecaca}
+.btn-danger-soft:hover:not(:disabled){background:var(--red-soft)}
+.btn-amber-soft{background:transparent;color:var(--amber);border-color:#fde68a}
+.btn-amber-soft:hover:not(:disabled){background:var(--amber-soft)}
+.btn-sm{padding:4px 8px;font-size:11px}
+.fi{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.fg{display:flex;flex-direction:column;gap:4px;flex:1;min-width:140px}
+label{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+input,select,textarea{background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:7px 10px;color:var(--text);font-family:var(--sans);font-size:12.5px;outline:none;transition:border-color .15s;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);background:#fff}
+input::placeholder{color:var(--muted)}
+textarea{resize:vertical;min-height:60px}
+.logbox{background:#0f172a;border-radius:8px;padding:14px;height:400px;overflow-y:auto;font-family:var(--mono);font-size:11px;display:flex;flex-direction:column;gap:2px}
+.logbox::-webkit-scrollbar{width:3px}
+.logbox::-webkit-scrollbar-thumb{background:#334155}
+.le{line-height:1.6;word-break:break-all}
+.le .ts{color:#475569;margin-right:8px}
+.li{color:#94a3b8}.ls{color:#4ade80}.lw{color:#fbbf24}.lr{color:#f87171}.lp{color:#334155}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);z-index:1000;display:none;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border:1px solid var(--border);border-radius:12px;width:560px;max-height:76vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.15)}
+.modal-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.modal-title{font-size:13px;font-weight:600;flex:1}
+.modal-body{padding:14px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.msg-wrap{display:flex;flex-direction:column;margin-bottom:8px}
+.msg-lbl{font-family:var(--mono);font-size:8px;color:var(--muted);margin-bottom:3px;text-transform:uppercase}
+.msg{padding:8px 11px;border-radius:8px;font-size:12.5px;line-height:1.5;max-width:88%}
+.msg-assistant{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;align-self:flex-start}
+.msg-user{background:var(--green-soft);border:1px solid #bbf7d0;color:#15803d;align-self:flex-end}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.banner{background:var(--blue-soft);border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;font-size:12px;color:#1e40af;display:flex;align-items:flex-start;gap:8px}
+.banner svg{width:14px;height:14px;flex-shrink:0;margin-top:1px}
+.banner-green{background:var(--green-soft);border:1px solid #bbf7d0;color:#15803d}
+.banner-amber{background:var(--amber-soft);border:1px solid #fde68a;color:#92400e}
+.mono{font-family:var(--mono);font-size:11px}
+.muted{color:var(--muted)}
+
+/* Multi-day drive timeline */
+.drive-timeline{display:flex;gap:8px;flex-wrap:wrap}
+.day-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;min-width:140px;flex:1}
+.day-card.today{border-color:var(--accent);background:var(--accent-soft)}
+.day-card.past{opacity:.6}
+.day-card.future{border-style:dashed}
+.day-num{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase}
+.day-date{font-size:13px;font-weight:600;margin:2px 0}
+.day-badge{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:inline-block}
+.day-card.today .day-badge{background:var(--accent);color:#fff}
+.day-card.past .day-badge{background:var(--green-soft);color:var(--green)}
+
+#toast{position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;border-radius:8px;padding:9px 14px;font-size:12px;font-family:var(--mono);transform:translateY(50px);opacity:0;transition:all .2s;z-index:9000;pointer-events:none}
+#toast.show{transform:none;opacity:1}
+#toast.err{background:var(--red)}
+#toast.ok{background:var(--green)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 4 5.18 2 2 0 0 1 5.92 3H9a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L9.91 10.91a16 16 0 0 0 6.18 6.18l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+        </svg>
+      </div>
+      <span class="logo-name">Mock Interview Agent+</span>
+    </div>
+    <div class="hdr-right">
+      <div class="agent-badge" id="agent-badge">
+        <span class="dot"></span>
+        <span id="badge-txt">Agent Running</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btn-toggle">&#9646;&#9646; Pause</button>
+      <span class="hdr-clock" id="hdr-clock"></span>
+    </div>
+  </header>
+
+  <div class="body">
+    <aside>
+      <div class="nav-section">Monitor</div>
+      <button class="nav-item active" id="nav-overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Overview
+      </button>
+      <button class="nav-item" id="nav-logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Live Logs
+      </button>
+
+      <div class="nav-section">Manage</div>
+      <button class="nav-item" id="nav-faculty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Faculty
+        <span class="nav-count" id="nav-count">0</span>
+      </button>
+      <button class="nav-item" id="nav-students">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        Students
+        <span class="nav-count" id="nav-stu-count">0</span>
+      </button>
+      <button class="nav-item" id="nav-campaign">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        Campaign
+      </button>
+
+      <div class="nav-section">Actions</div>
+      <button class="nav-item" id="btn-reset-slots" style="color:var(--amber)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15A9 9 0 1 0 3.5 8.9"/></svg>
+        Reset All Slots
+      </button>
+      <button class="nav-item" id="btn-wipe" style="color:var(--red)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        Wipe &amp; Reseed
+      </button>
+    </aside>
+
+    <main>
+
+      <!-- OVERVIEW -->
+      <div id="p-overview" class="panel active">
+        <div>
+          <div class="page-title">Mission Overview</div>
+          <div class="page-sub">Agent auto-dials pending faculty every 10 s</div>
+        </div>
+
+        <!-- Drive timeline -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">📅 Drive Schedule</span>
+            <span id="drive-summary" class="mono muted"></span>
+          </div>
+          <div style="padding:14px">
+            <div class="drive-timeline" id="drive-timeline">
+              <div class="muted" style="font-size:12px">Loading drive schedule…</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats" id="stats"></div>
+
+<!--        <div class="banner">-->
+<!--          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>-->
+<!--          <span>-->
+<!--            <strong>Multi-day drive:</strong> Set <em>Drive Start Date</em> + <em>Number of Days</em> in the Campaign tab.-->
+<!--            The agent calls all pending faculty on <strong>Day 1</strong> automatically.-->
+<!--            Unconfirmed faculty are re-called at <strong>9 AM each subsequent day</strong> until the drive ends or they confirm.-->
+<!--            "Call me tomorrow" also queues a next-morning call. "Not interested" stops all calls permanently.-->
+<!--          </span>-->
+<!--        </div>-->
+
+        <div class="card">
+  <div class="card-head">
+    <span class="card-title">Faculty Slots</span>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-amber-soft btn-sm" id="btn-export-excel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px; height:14px;">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+        </svg>
+        Export Record
+      </button>
+      <button class="btn btn-ghost btn-sm" id="btn-refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15A9 9 0 1 1 18.37 5.64"/></svg>
+        Refresh
+      </button>
+    </div>
+  </div>
+  <div class="tw">
+    <table>
+      <thead>
+        <tr>
+          <th>Faculty</th><th>Dept</th><th>Status</th>
+          <th>Booked</th><th>Callback</th>
+          <th>Retry</th><th>Next Call</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="slots-tbody">
+        <tr><td colspan="8" class="empty">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+      </div>
+
+      <!-- LOGS -->
+      <div id="p-logs" class="panel">
+        <div>
+          <div class="page-title">Live Agent Log</div>
+          <div class="page-sub" style="display:flex;align-items:center;gap:6px">
+            <span class="dot" style="background:var(--green)"></span>
+            SSE stream — real-time events
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Real-time events</span>
+            <button class="btn btn-ghost btn-sm" id="btn-clear-log">Clear</button>
+          </div>
+          <div style="padding:14px">
+            <div class="logbox" id="logbox"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FACULTY -->
+      <div id="p-faculty" class="panel">
+        <div>
+          <div class="page-title">Faculty Management</div>
+          <div class="page-sub">Add faculty — agent calls them within ~10 seconds</div>
+        </div>
+<!--        <div class="banner">-->
+<!--          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>-->
+<!--          Adding new faculty creates a <strong>pending</strong> slot and the agent calls immediately.-->
+<!--          Confirmed / Declined faculty are <strong>never</strong> disturbed again.-->
+<!--        </div>-->
+        <div class="card">
+          <div class="card-head"><span class="card-title">Add New Faculty</span></div>
+          <div style="padding:16px">
+            <div class="fi">
+              <div class="fg"><label>Full Name</label><input id="f-name" placeholder="Dr. Priya Sharma"/></div>
+              <div class="fg"><label>Phone (E.164)</label><input id="f-phone" placeholder="+91XXXXXXXXXX"/></div>
+              <div class="fg"><label>Department</label><input id="f-dept" placeholder="Computer Science"/></div>
+              <button class="btn btn-primary" id="btn-add-faculty" style="margin-top:14px">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add &amp; Auto-Call
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">All Faculty</span></div>
+          <div class="tw">
+            <table>
+              <thead><tr><th>Name</th><th>Phone</th><th>Department</th><th>Added</th><th>Actions</th></tr></thead>
+              <tbody id="fac-tbody"><tr><td colspan="5" class="empty">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- STUDENTS -->
+      <div id="p-students" class="panel">
+        <div>
+          <div class="page-title">Student Management</div>
+          <div class="page-sub">Students are called after all faculty calls are resolved</div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Add New Student</span></div>
+          <div style="padding:16px">
+            <div class="fi">
+              <div class="fg"><label>Full Name</label><input id="s-name" placeholder="Rahul Sharma"/></div>
+              <div class="fg"><label>Phone (E.164)</label><input id="s-phone" placeholder="+91XXXXXXXXXX"/></div>
+              <div class="fg"><label>Email</label><input id="s-email" placeholder="student@example.com"/></div>
+              <div class="fg"><label>Department</label><input id="s-dept" placeholder="CSE"/></div>
+              <button class="btn btn-primary" id="btn-add-student" style="margin-top:14px">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add Student
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Student Slots</span>
+            <button class="btn btn-ghost btn-sm" id="btn-refresh-students">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15A9 9 0 1 1 18.37 5.64"/></svg>
+              Refresh
+            </button>
+          </div>
+          <div class="tw">
+            <table>
+              <thead><tr>
+                <th>Student</th><th>Dept</th><th>Status</th>
+                <th>Assigned Time</th><th>Faculty</th>
+                <th>Next Call</th><th>Actions</th>
+              </tr></thead>
+              <tbody id="stu-tbody"><tr><td colspan="7" class="empty">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMPAIGN -->
+      <div id="p-campaign" class="panel">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div class="page-title">Campaign Information</div>
+            <div class="page-sub">Controls what the agent says and when it calls</div>
+          </div>
+          <button class="btn btn-primary" id="btn-save-campaign">Save Changes</button>
+        </div>
+
+<!--        <div class="banner banner-amber">-->
+<!--          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>-->
+<!--          <span>-->
+<!--            <strong>Multi-day drive setup:</strong> Set <em>Drive Start Date</em> to the first day of your drive,-->
+<!--            and <em>Number of Drive Days</em> to how many days it runs.-->
+<!--            The agent automatically schedules calls at <strong>9 AM on each day</strong> for unconfirmed faculty.-->
+<!--            After saving, click <strong>Reset Slots</strong> in the sidebar to apply the new schedule.-->
+<!--          </span>-->
+<!--        </div>-->
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">Drive Schedule</span></div>
+          <div style="padding:16px">
+            <div class="cgrid" id="camp-form-schedule"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">Script Variables</span></div>
+          <div style="padding:16px">
+            <div class="cgrid" id="camp-form-script"></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-title" id="modal-title">Conversation</span>
+      <button class="btn btn-ghost btn-sm" id="btn-close-modal">&#x2715; Close</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+var MAX_RETRIES   = 3;
+var _agentRunning = true;
+var _lastData     = [];
+var _sse          = null;
+var _sseActive    = false;
+var _toastTimer   = null;
+
+function esc(s){
+  return String(s==null?'':s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function fmtTime(s){
+  if(!s)return'--';
+  try{
+    return new Date(s.replace('T',' ').replace(/\.\d+$/,''))
+      .toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){return String(s);}
+}
+
+/* ── fmtRetry: show live countdown for retrying AND callback_pending ── */
+function fmtRetry(iso, status){
+  // Show countdown for any status that has a scheduled next call
+  var showCountdown = ['retrying','calling','callback_pending'].indexOf(status) !== -1;
+  if(!showCountdown || !iso) return '--';
+
+  var dt = new Date(iso.replace('T',' ').replace(/\.\d+$/,''));
+  if(isNaN(dt)) return '--';
+  var diff = Math.floor((dt - Date.now()) / 1000);
+
+  if(diff <= 0){
+    // Due now — show pulsing indicator
+    return '<span style="color:var(--green);font-weight:600;animation:blink 0.8s infinite">Calling now…</span>';
+  }
+  if(diff > 86400){
+    var days = Math.floor(diff/86400);
+    var hrs  = Math.floor((diff%86400)/3600);
+    return '<span style="color:var(--purple)">'+days+'d '+hrs+'h</span>';
+  }
+  var h  = Math.floor(diff/3600);
+  var m  = Math.floor((diff%3600)/60);
+  var s2 = diff%60;
+  if(h > 0){
+    return '<span style="color:var(--purple)">'+h+'h '+m+'m</span>';
+  }
+  if(m > 0){
+    return '<span style="color:var(--amber)">'+m+'m '+(s2<10?'0':'')+s2+'s</span>';
+  }
+  // Under 60 seconds — show red urgency
+  return '<span style="color:var(--red);font-weight:600">'+s2+'s</span>';
+}
+
+/* ── STATUS_MAP: added callback_pending entry ── */
+var STATUS_MAP={
+  pending:              {label:'PENDING',          cls:'p-pending'},
+  calling:              {label:'CALLING',          cls:'p-calling'},
+  confirming:           {label:'CONFIRMING',       cls:'p-confirming'},
+  confirmed:            {label:'CONFIRMED',        cls:'p-confirmed'},
+  declined:             {label:'DECLINED',         cls:'p-declined'},
+  retrying:             {label:'RETRYING',         cls:'p-retrying'},
+  no_answer:            {label:'NO ANS',           cls:'p-no_answer'},
+  call_stopped:         {label:'STOPPED',          cls:'p-call_stopped'},
+  reschedule_requested: {label:'RESCHEDULED',      cls:'p-reschedule_requested'},
+  callback_pending:     {label:'CALLBACK ⏳',      cls:'p-callback_pending'},
+  not_lifted:           {label:'NOT LIFTED',       cls:'p-not_lifted'},
+  not_free_today_ack:   {label:'NEXT DAY ✓',       cls:'p-retrying'},
+  callback_ack:         {label:'CALLBACK ✓',       cls:'p-callback_pending'},
+  assigned:             {label:'ASSIGNED ✓',        cls:'p-assigned'},
+};
+function pill(s){
+  var i=STATUS_MAP[s]||{label:(s||'?').toUpperCase(),cls:'p-pending'};
+  return'<span class="pill '+i.cls+'">'+i.label+'</span>';
+}
+
+function toast(msg,type){
+  var el=document.getElementById('toast');
+  el.textContent=msg;
+  el.className='show '+(type||'ok');
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(function(){el.className='';},3200);
+}
+
+setInterval(function(){
+  document.getElementById('hdr-clock').textContent=
+    new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+},1000);
+
+var PANELS=['overview','logs','faculty','students','campaign'];
+function showPanel(id){
+  PANELS.forEach(function(n){
+    var nb=document.getElementById('nav-'+n);
+    var p=document.getElementById('p-'+n);
+    if(nb)nb.classList.toggle('active',n===id);
+    if(p)p.classList.toggle('active',n===id);
+  });
+  if(id==='overview'){loadStatus();loadDriveTimeline();}
+  if(id==='logs')startSSE();
+  if(id==='faculty')loadFaculty();
+  if(id==='students')loadStudents();
+  if(id==='campaign')loadCampaign();
+}
+PANELS.forEach(function(n){
+  var btn=document.getElementById('nav-'+n);
+  if(btn)btn.addEventListener('click',function(){showPanel(n);});
+});
+
+/* ── PAUSE / RESUME ── */
+document.getElementById('btn-toggle').addEventListener('click',function(){
+  var btn=this;
+  var badge=document.getElementById('agent-badge');
+  var txt=document.getElementById('badge-txt');
+  btn.disabled=true;
+  if(_agentRunning){
+    fetch('/api/stop',{method:'POST'}).then(function(r){return r.json();})
+      .then(function(d){
+        _agentRunning=false;
+        btn.innerHTML='&#9654; Resume';
+        badge.classList.add('paused');
+        txt.textContent='Agent Paused';
+        toast(d.message||'Agent paused');
+      }).catch(function(e){toast('Stop failed: '+e,'err');})
+      .finally(function(){btn.disabled=false;});
+  }else{
+    fetch('/api/resume',{method:'POST'}).then(function(r){return r.json();})
+      .then(function(d){
+        _agentRunning=true;
+        btn.innerHTML='&#9646;&#9646; Pause';
+        badge.classList.remove('paused');
+        txt.textContent='Agent Running';
+        toast(d.message||'Agent resumed');
+      }).catch(function(e){toast('Resume failed: '+e,'err');})
+      .finally(function(){btn.disabled=false;});
+  }
+});
+
+/* ── DRIVE TIMELINE ── */
+function loadDriveTimeline(){
+  fetch('/api/campaign_info').then(function(r){return r.json();}).then(function(info){
+    var numDays=parseInt((info.num_days||'1').replace(/\D/g,''))||1;
+    var startStr=info.drive_start_date||'';
+    var tl=document.getElementById('drive-timeline');
+    var summary=document.getElementById('drive-summary');
+
+    if(!startStr){tl.innerHTML='<div class="muted" style="font-size:12px">Set Drive Start Date in Campaign tab</div>';return;}
+
+    var startDate=new Date(startStr+'T00:00:00');
+    var today=new Date();today.setHours(0,0,0,0);
+    var html='';
+    var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    for(var d=1;d<=numDays;d++){
+      var dt=new Date(startDate);dt.setDate(startDate.getDate()+d-1);
+      var isPast=dt<today;
+      var isToday=dt.getTime()===today.getTime();
+      var cls='day-card'+(isPast?' past':isToday?' today':' future');
+      var badge=isPast?'Past':isToday?'Today — Active':'Day '+d;
+      html+='<div class="'+cls+'">'
+        +'<div class="day-num">Day '+d+'</div>'
+        +'<div class="day-date">'+DAYS[dt.getDay()]+', '+dt.getDate()+' '+MONTHS[dt.getMonth()]+'</div>'
+        +'<span class="day-badge">'+badge+'</span>'
+        +'</div>';
+    }
+    tl.innerHTML=html;
+
+    var todayDayNum=(Math.floor((today-startDate)/(864e5)))+1;
+    summary.textContent='Day '+(Math.min(Math.max(todayDayNum,1),numDays))+' of '+numDays;
+  }).catch(function(){});
+}
+
+/* ── STATUS TABLE ── */
+function loadStatus(){
+  fetch('/api/status').then(function(r){return r.json();}).then(function(data){
+    _lastData=data;
+    renderStats(data);
+    renderSlots(data);
+    document.getElementById('nav-count').textContent=data.length;
+    loadDriveTimeline();
+  }).catch(function(){
+    document.getElementById('slots-tbody').innerHTML=
+      '<tr><td colspan="8" class="empty" style="color:var(--red)">Cannot reach server — is app.py running?</td></tr>';
+  });
+}
+
+function renderStats(data){
+  var c={};
+  data.forEach(function(r){c[r.status]=(c[r.status]||0)+1;});
+  var defs=[
+    {k:'all',             l:'Total',          col:'var(--accent)'},
+    {k:'confirmed',       l:'Confirmed',      col:'var(--green)'},
+    {k:'calling',         l:'Calling',        col:'var(--blue)'},
+    {k:'retrying',        l:'Retrying',       col:'var(--amber)'},
+    {k:'callback_pending',l:'Callback Due',   col:'var(--purple)'},
+    {k:'declined',        l:'Declined',       col:'var(--red)'},
+  ];
+  document.getElementById('stats').innerHTML=defs.map(function(d){
+    var val=d.k==='all'?data.length:(c[d.k]||0);
+    return'<div class="stat" style="--c:'+d.col+'"><div class="stat-val">'+val+'</div>'
+      +'<div class="stat-lbl">'+d.l+'</div></div>';
+  }).join('');
+}
+
+function renderSlots(data){
+  var tb=document.getElementById('slots-tbody');
+  if(!data.length){
+    tb.innerHTML='<tr><td colspan="8" class="empty">No faculty yet. Add via the Faculty tab.</td></tr>';
+    return;
+  }
+  var rows='';
+  data.forEach(function(r){
+    /* ── Next Call cell:
+       - callback_pending  → show next_retry_at countdown (callback time)
+       - retrying          → show next_retry_at countdown
+       - everything else   → '--'
+    ── */
+    var nextCallHtml = fmtRetry(r.next_retry_at, r.status);
+
+    /* ── Callback column: show scheduled callback time for callback_pending ── */
+    var cbDisplay = r.callback_time || '--';
+
+    rows+='<tr>'
+      +'<td><strong>'+esc(r.name)+'</strong></td>'
+      +'<td class="mono muted">'+esc(r.department||'')+'</td>'
+      +'<td>'+pill(r.status)+'</td>'
+      +'<td class="mono" style="color:var(--green)">'+esc(r.booked_time||'--')+'</td>'
+      +'<td class="mono" style="color:var(--purple)">'+esc(cbDisplay)+'</td>'
+      +'<td class="mono muted" style="text-align:center">'+(r.retry_count||r.hangup_count||0)+'/'+MAX_RETRIES+'</td>'
+      +'<td>'+nextCallHtml+'</td>'
+      +'<td style="display:flex;gap:5px">'
+        +'<button class="btn btn-ghost btn-sm js-view-chat" data-id="'+r.id+'" data-name="'+esc(r.name)+'">View Chat</button>'
+        +'<button class="btn btn-amber-soft btn-sm js-call-now" data-id="'+r.id+'" data-name="'+esc(r.name)+'">Call Now</button>'
+      +'</td></tr>';
+  });
+  tb.innerHTML=rows;
+}
+
+document.getElementById('slots-tbody').addEventListener('click',function(e){
+  var btn=e.target.closest('button');if(!btn)return;
+  var id=btn.dataset.id,name=btn.dataset.name;
+  if(btn.classList.contains('js-view-chat'))openConv(id,name);
+  if(btn.classList.contains('js-call-now'))callNow(id,name);
+});
+
+function callNow(id,name){
+  if(!confirm('Manually call '+name+' now?'))return;
+  fetch('/api/call/'+id,{method:'POST'}).then(function(r){return r.json();})
+    .then(function(d){
+      if(d.error)throw new Error(d.error);
+      toast('Calling '+name+' now');loadStatus();
+    }).catch(function(e){toast(e.message,'err');});
+}
+document.getElementById('btn-refresh').addEventListener('click',loadStatus);
+
+/* ── FACULTY ── */
+function loadFaculty(){
+  var tb=document.getElementById('fac-tbody');
+  fetch('/api/faculty').then(function(r){return r.json();}).then(function(data){
+    if(!data.length){tb.innerHTML='<tr><td colspan="5" class="empty">No faculty yet.</td></tr>';return;}
+    var rows='';
+    data.forEach(function(f){
+      rows+='<tr>'
+        +'<td><strong>'+esc(f.name)+'</strong></td>'
+        +'<td class="mono" style="font-size:10px">'+esc(f.phone)+'</td>'
+        +'<td class="muted">'+esc(f.department||'--')+'</td>'
+        +'<td class="mono muted" style="font-size:10px">'+fmtTime(f.added_at)+'</td>'
+        +'<td><button class="btn btn-danger-soft btn-sm js-del-fac" data-id="'+f.id+'" data-name="'+esc(f.name)+'">Remove</button></td>'
+        +'</tr>';
+    });
+    tb.innerHTML=rows;
+  }).catch(function(){
+    tb.innerHTML='<tr><td colspan="5" class="empty" style="color:var(--red)">Load error</td></tr>';
+  });
+}
+
+document.getElementById('fac-tbody').addEventListener('click',function(e){
+  var btn=e.target.closest('.js-del-fac');if(!btn)return;
+  if(!confirm('Remove '+btn.dataset.name+' and all their data?'))return;
+  fetch('/api/faculty/'+btn.dataset.id,{method:'DELETE'}).then(function(){
+    toast('Removed '+btn.dataset.name);loadFaculty();loadStatus();
+  }).catch(function(e){toast('Delete failed: '+e,'err');});
+});
+
+document.getElementById('btn-add-faculty').addEventListener('click',function(){
+  var btn=this;
+  var name=document.getElementById('f-name').value.trim();
+  var phone=document.getElementById('f-phone').value.trim();
+  var dept=document.getElementById('f-dept').value.trim();
+  if(!name){toast('Name is required','err');return;}
+  if(!phone){toast('Phone is required','err');return;}
+  if(!/^\+\d{7,15}$/.test(phone)){toast('Phone must be E.164 format, e.g. +91XXXXXXXXXX','err');return;}
+  btn.disabled=true;
+  fetch('/api/faculty',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:name,phone:phone,department:dept})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(d.error)throw new Error(d.error);
+      toast(name+' added — agent will call shortly');
+      document.getElementById('f-name').value='';
+      document.getElementById('f-phone').value='';
+      document.getElementById('f-dept').value='';
+      loadFaculty();loadStatus();
+    }).catch(function(e){toast(e.message,'err');})
+    .finally(function(){btn.disabled=false;});
+});
+
+/* ── STUDENTS ── */
+function loadStudents(){
+  var tb=document.getElementById('stu-tbody');
+  fetch('/api/student_status_live')   // ← Changed to live version
+    .then(function(r){return r.json();})
+    .then(function(data){
+      document.getElementById('nav-stu-count').textContent = data.length;
+      if(!data.length){
+        tb.innerHTML='<tr><td colspan="7" class="empty">No students yet.</td></tr>';
+        return;
+      }
+      var rows = '';
+data.forEach(function(r) {
+    var nextCall = r.next_call || '--';
+
+    rows += '<tr>'
+        + '<td><strong>' + esc(r.name) + '</strong></td>'
+        + '<td class="mono muted">' + esc(r.department || '') + '</td>'
+        + '<td>' + pill(r.status) + '</td>'
+        + '<td class="mono" style="color:var(--green)">' + esc(r.assigned_time || '--') + '</td>'
+        + '<td class="mono muted">' + esc(r.faculty_name || '--') + '</td>'
+        + '<td>' + nextCall + '</td>'
+        + '<td style="display:flex;gap:6px">'
+            + '<button class="btn btn-amber-soft btn-sm js-call-student-now" '
+            + 'data-id="' + r.id + '" data-name="' + esc(r.name) + '" '
+            + (r.status === 'calling' || r.status === 'confirming' ? 'disabled' : '') + '>'
+            + 'Call Now'
+            + '</button>'
+            + '<button class="btn btn-ghost btn-sm js-del-stu" '
+            + 'data-id="' + r.student_id + '" data-name="' + esc(r.name) + '">Remove</button>'
+        + '</td></tr>';
+});
+tb.innerHTML = rows;
+    })
+    .catch(function(){
+      tb.innerHTML = '<tr><td colspan="7" class="empty" style="color:var(--red)">Load error</td></tr>';
+    });
+}
+
+/* ── STUDENT TABLE CLICK HANDLER ── */
+document.getElementById('stu-tbody').addEventListener('click', function(e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+
+    var id = btn.dataset.id;
+    var name = btn.dataset.name;
+
+    if (btn.classList.contains('js-del-stu')) {
+        if (!confirm('Remove ' + name + ' and all their data?')) return;
+        fetch('/api/students/' + id, { method: 'DELETE' })
+            .then(function() {
+                toast('Removed ' + name);
+                loadStudents();
+                loadStatus();   // refresh overview too
+            })
+            .catch(function(e) { toast('Delete failed: ' + e, 'err'); });
+    }
+    else if (btn.classList.contains('js-call-student-now')) {
+        if (!confirm('Manually call student ' + name + ' now?')) return;
+
+        fetch('/api/call_student/' + id, { method: 'POST' })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.error) throw new Error(d.error);
+                toast('Calling ' + name + ' now...');
+                loadStudents();   // refresh student table
+            })
+            .catch(function(e) {
+                toast('Call failed: ' + (e.message || e), 'err');
+            });
+    }
+});
+
+document.getElementById('btn-add-student').addEventListener('click',function(){
+  var btn=this;
+  var name=document.getElementById('s-name').value.trim();
+  var phone=document.getElementById('s-phone').value.trim();
+  var email=document.getElementById('s-email').value.trim();
+  var dept=document.getElementById('s-dept').value.trim();
+  if(!name){toast('Name is required','err');return;}
+  if(!phone){toast('Phone is required','err');return;}
+  if(!/^\+\d{7,15}$/.test(phone)){toast('Phone must be E.164 format','err');return;}
+  btn.disabled=true;
+  fetch('/api/students',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:name,phone:phone,email:email,department:dept})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(d.error)throw new Error(d.error);
+      toast(name+' added');
+      document.getElementById('s-name').value='';
+      document.getElementById('s-phone').value='';
+      document.getElementById('s-email').value='';
+      document.getElementById('s-dept').value='';
+      loadStudents();
+    }).catch(function(e){toast(e.message,'err');})
+    .finally(function(){btn.disabled=false;});
+});
+
+document.getElementById('btn-refresh-students').addEventListener('click',loadStudents);
+
+/* ── CONVERSATION MODAL ── */
+function openConv(slotId,name){
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('modal-title').textContent=name+' — Conversation';
+  var body=document.getElementById('modal-body');
+  body.innerHTML='<div class="muted" style="font-size:12px;padding:6px">Loading...</div>';
+  fetch('/api/conversation/'+slotId).then(function(r){return r.json();}).then(function(msgs){
+    if(!msgs.length){body.innerHTML='<div class="empty">No messages yet.</div>';return;}
+    var html='';
+    msgs.forEach(function(m){
+      var who=m.role==='assistant'?'🤖 Agent':'👤 Faculty';
+      html+='<div class="msg-wrap"><div class="msg-lbl">'+who+'</div>'
+        +'<div class="msg msg-'+m.role+'">'+esc(m.content)+'</div></div>';
+    });
+    body.innerHTML=html;
+    body.scrollTop=body.scrollHeight;
+  }).catch(function(){body.innerHTML='<div class="empty" style="color:var(--red)">Failed to load</div>';});
+}
+document.getElementById('btn-close-modal').addEventListener('click',function(){
+  document.getElementById('modal-overlay').classList.remove('open');
+});
+document.getElementById('modal-overlay').addEventListener('click',function(e){
+  if(e.target===this)this.classList.remove('open');
+});
+
+/* ── SSE LOGS ── */
+function startSSE(){if(_sseActive)return;_sseActive=true;connectSSE();}
+function connectSSE(){
+  if(_sse){try{_sse.close();}catch(e){}  _sse=null;}
+  _sse=new EventSource('/stream/logs');
+  _sse.onmessage=function(e){
+    try{
+      var d=JSON.parse(e.data);
+      addLog(d.msg,d.level);
+      if(/confirmed|calling|declined|retrying|no_answer|callback_pending|MultiDay/.test(d.msg))loadStatus();
+    }catch(ex){}
+  };
+  _sse.onerror=function(){
+    addLog('Stream error — reconnecting in 4s…','warn');
+    _sse.close();_sse=null;_sseActive=false;
+    setTimeout(function(){_sseActive=true;connectSSE();},4000);
+  };
+}
+function addLog(msg,lv){
+  var box=document.getElementById('logbox');if(!box)return;
+  var atBottom=box.scrollTop+box.clientHeight>=box.scrollHeight-24;
+  var clsMap={info:'li',success:'ls',warn:'lw',error:'lr',ping:'lp'};
+  var el=document.createElement('div');
+  el.className='le '+(clsMap[lv]||'li');
+  el.innerHTML='<span class="ts">'+new Date().toLocaleTimeString('en-IN')+'</span>'+esc(msg);
+  box.appendChild(el);
+  while(box.children.length>600)box.removeChild(box.firstChild);
+  if(atBottom)box.scrollTop=box.scrollHeight;
+}
+document.getElementById('btn-clear-log').addEventListener('click',function(){
+  document.getElementById('logbox').innerHTML='';
+});
+
+/* ── CAMPAIGN EDITOR ── */
+var CAMP_SCHEDULE=[
+  {k:'drive_start_date', l:'Drive Start Date',      type:'date'},
+  {k:'num_days',         l:'Number of Drive Days',  type:'text', ph:'2'},
+  {k:'start_time',       l:'Daily Start Time',      type:'text', ph:'9 AM'},
+  {k:'end_time',         l:'Daily End Time',         type:'text', ph:'5 PM'},
+];
+var CAMP_SCRIPT=[
+  {k:'college_name',   l:'College Name'},
+  {k:'purpose',        l:'Purpose',        wide:true},
+  {k:'duration',       l:'Session Duration'},
+  {k:'num_students',   l:'Students per Panelist'},
+  {k:'department',     l:'Department'},
+  {k:'panelist_role',  l:'Panelist Role',  wide:true},
+  {k:'contact_person', l:'Contact Person'},
+  {k:'extra_note',     l:'Extra Note',     wide:true},
+];
+
+function loadCampaign(){
+  fetch('/api/campaign_info').then(function(r){return r.json();}).then(function(info){
+    var hs='';
+    CAMP_SCHEDULE.forEach(function(f){
+      var val=esc(info[f.k]||'');
+      var inputEl='<input id="ci-'+f.k+'" type="'+(f.type||'text')+'" value="'+val+'"'
+        +(f.ph?' placeholder="'+esc(f.ph)+'"':'')+' style="max-width:220px">';
+      hs+='<div class="fg" style="min-width:180px"><label>'+f.l+'</label>'+inputEl+'</div>';
+    });
+    document.getElementById('camp-form-schedule').innerHTML=hs;
+
+    var hx='';
+    CAMP_SCRIPT.forEach(function(f){
+      var style=f.wide?'grid-column:1/-1':'';
+      var val=esc(info[f.k]||'');
+      var field=f.wide
+        ?'<textarea id="ci-'+f.k+'" rows="2">'+val+'</textarea>'
+        :'<input id="ci-'+f.k+'" value="'+val+'">';
+      hx+='<div class="fg" style="'+style+'"><label>'+f.l+'</label>'+field+'</div>';
+    });
+    document.getElementById('camp-form-script').innerHTML=hx;
+  }).catch(function(){toast('Failed to load campaign info','err');});
+}
+
+document.getElementById('btn-save-campaign').addEventListener('click',function(){
+  var btn=this;
+  var payload={};
+  CAMP_SCHEDULE.concat(CAMP_SCRIPT).forEach(function(f){
+    var el=document.getElementById('ci-'+f.k);
+    if(el)payload[f.k]=el.value.trim();
+  });
+  btn.disabled=true;
+  fetch('/api/campaign_info',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)})
+    .then(function(){
+      toast('Campaign info saved');
+      loadDriveTimeline();
+    }).catch(function(){toast('Save failed','err');})
+    .finally(function(){btn.disabled=false;});
+});
+
+/* ── RESET ACTIONS ── */
+document.getElementById('btn-reset-slots').addEventListener('click',function(){
+  if(!confirm('Reset ALL slots to pending?\n\nThis includes confirmed and declined faculty — everyone will be called again.'))return;
+  fetch('/api/reset',{method:'POST'}).then(function(r){return r.json();})
+    .then(function(d){toast(d.message||'Reset done');loadStatus();loadDriveTimeline();})
+    .catch(function(){toast('Reset failed','err');});
+});
+document.getElementById('btn-wipe').addEventListener('click',function(){
+  if(!confirm('WARNING: This will WIPE ALL data.\n\nAre you absolutely sure?'))return;
+  if(!confirm('Last warning — this CANNOT be undone. Continue?'))return;
+  fetch('/api/reset_all',{method:'POST'}).then(function(r){return r.json();})
+    .then(function(d){
+      toast(d.message||'All data wiped');
+      loadStatus();loadFaculty();loadDriveTimeline();
+    }).catch(function(){toast('Wipe failed','err');});
+});
+
+/* ── INIT ── */
+fetch('/api/config').then(function(r){return r.json();}).then(function(cfg){
+  if(cfg.max_retries)MAX_RETRIES=cfg.max_retries;
+}).catch(function(){});
+
+loadStatus();
+loadDriveTimeline();
+setInterval(loadStatus,10000);
+setInterval(loadStudents, 8000);
+
+/* ── Live countdown ticker: re-renders Next Call column every second ──
+   Only re-renders when there are slots with active countdowns.        */
+setInterval(function(){
+  var needsTick = _lastData.some(function(r){
+    return (r.status==='retrying'||r.status==='callback_pending') && r.next_retry_at;
+  });
+  if(needsTick) renderSlots(_lastData);
+},1000);
+  /* ── EXPORT ASSIGNMENTS EXCEL ── */
+document.getElementById('btn-export-excel').addEventListener('click', function() {
+    window.location.href = '/api/export_assignments';
+    toast('Downloading assignments Excel...', 'ok');
+});
+</script>
+</body>
+</html>
